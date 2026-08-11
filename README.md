@@ -1,0 +1,29 @@
+# Markdown Viewer
+This webpage lets you locally view Github style Markdown documents. Setup 
+instructions are defined below.
+
+## Installation
+Clone this repo into `~/.local/share/md-viewer`. Move the markdown_viewer 
+script into `~/.local/share/bin`
+```bash 
+[[ ! -d ~/.local/share/bin ]] && mkdir ~/.local/share/bin
+mv setup_files/markdown_viewer.sh ~/.local/share/bin/markdown_viewer
+```
+Add the new directory to `$PATH` if it's not already on there. Next, move the 
+desktop file into `~/.local/share/applications/md-viewer.desktop`
+```bash
+mv setup_files/md-viewer.desktop ~/.local/share/applications/md-viewer.desktop
+```
+Now it's time to let the PC know to open markdown files with this app. Run the 
+following commands to do so.
+```bash 
+update-desktop-database ~/.local/share/applications
+xdg-mime default md-viewer.desktop text/markdown
+xdg-mime default md-viewer.desktop text/x-markdown
+```
+Verify that setting the default app worked.
+```bash 
+xdg-mime query default text/markdown
+```
+It should print `md-viewer.desktop`
+ 

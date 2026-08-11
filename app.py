@@ -101,7 +101,16 @@ def index():
     ] 
 
     if file_path is None and APP_CACHE.current_file_path == "":
-        return render_template("index.html", previous_files=existing_files)
+        
+        default_md = ""
+        with open("README.md") as file:
+            default_md = file.read()
+
+        return render_template(
+                "index.html", 
+                previous_files=existing_files,
+                filename="README.md",
+                markdown=default_md,)
 
     elif file_path is not None and APP_CACHE.current_file_path == "": 
 
@@ -129,7 +138,7 @@ def index():
     return render_template(
         "index.html",
         markdown=markdown,
-        filename=path.name,
+        filename=str(path),
         previous_files=existing_files
     )
 
