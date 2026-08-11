@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Markdown Viewer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- GitHub's actual markdown stylesheet -->
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.5.1/github-markdown.min.css">
+
+<!-- Markdown parser -->
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+
+<!-- Syntax highlighting for code blocks -->
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/tokyo-night-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+<style>
+  :root {
+    --toolbar-h: 56px;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    background-color: #111;
+    color: #FFF;
+  }
+
+  body {
+    margin: 0;
+    background: #111;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+
+  /* Toolbar */
+  #toolbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--toolbar-h);
+    background: #24292f;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 12px;
+    z-index: 10;
+    box-shadow: 0 1px 4px rgba(0,0,0,.15);
+  }
+
+  #toolbar .title {
+    font-weight: 600;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 40vw;
+  }
+
+  #toolbar button,
+  #toolbar label {
+    background: #2f363d;
+    border: 1px solid #444c56;
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  #toolbar button:hover,
+  #toolbar label:hover {
+    background: #3a4149;
+  }
+
+  #fileInput {
+    display: none;
+  }
+
+  #toolbar .spacer {
+    flex: 1;
+  }
+
+  #toolbar .hint {
+    font-size: 12px;
+    color: #FFF;
+  }
+
+  /* Drop zone / empty state */
+  #dropzone {
+    position: fixed;
+    top: var(--toolbar-h);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #FFF;
+    text-align: center;
+    padding: 40px;
+  }
+
+  #dropzone.dragover {
+    background: #ddf4ff;
+  }
+
+  #dropzone svg {
+    margin-bottom: 16px;
+    opacity: .5;
+  }
+
+  #dropzone h2 {
+    font-size: 18px;
+    margin: 0 0 8px;
+    color: #FFF;
+  }
+
+  #dropzone p {
+    margin: 4px 0;
+    font-size: 14px;
+  }
+
+  /* Content area */
+  #content-wrap {
+    margin-top: var(--toolbar-h);
+    display: none;
+    justify-content: center;
+    padding: 32px 16px 80px;
+  }
+
+  .markdown-body {
+    max-width: 900px;
+    width: 100%;
+    background: #333;
+    padding: 45px;
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+  }
+
+  @media (max-width: 767px) {
+    .markdown-body {
+      padding: 20px;
+    }
+  }
+</style>
+
+</head>
+
+<body>
+
+<div id="toolbar">
+  <label for="fileInput">📂 Open Markdown File</label>
+
+<input
+type="file"
+id="fileInput"
+accept=".md,.markdown,.mdown,.mkd,text/markdown,text/plain"
+
+>
+
+  <div class="title" id="fileTitle"></div>
+
+  <div class="spacer"></div>
+
+  <div class="hint">Drag &amp; drop a .md file anywhere</div>
+</div>
+
+<div id="dropzone">
+  <svg
+    width="64"
+    height="64"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.5"
+  >
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+    <path d="M14 2v6h6"/>
+  </svg>
+
+  <h2>No markdown file loaded</h2>
+
+  <p>
+    Drag and drop a .md file here, or click "Open Markdown File" above.
+  </p>
+
+  <p>
+    Nothing is uploaded anywhere — it's all rendered locally in your browser.
+  </p>
+</div>
+
+<div id="content-wrap">
+  <article class="markdown-body" id="content"></article>
+</div>
+
+<script>
+  const fileInput = document.getElementById('fileInput');
+  const dropzone = document.getElementById('dropzone');
+  const contentWrap = document.getElementById('content-wrap');
+  const content = document.getElementById('content');
+  const fileTitle = document.getElementById('fileTitle');
+
+  marked.setOptions({
+    gfm: true,
+    breaks: false
+  });
+
+  function renderMarkdown(text, name) {
+    content.innerHTML = marked.parse(text);
+
+    // Highlight code blocks
+    content.querySelectorAll('pre code').forEach((block) => {
+      hljs.highlightElement(block);
+    });
+
+    fileTitle.textContent = name || '';
+
+    dropzone.style.display = 'none';
+    contentWrap.style.display = 'flex';
+
+    window.scrollTo(0, 0);
+  }
+
+  function loadFile(file) {
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = (e) => {
+      renderMarkdown(e.target.result, file.name);
+    };
+
+    reader.readAsText(file);
+  }
+
+  fileInput.addEventListener('change', (e) => {
+    loadFile(e.target.files[0]);
+  });
+
+  // Drag and drop support, anywhere on the page
+  ['dragenter', 'dragover'].forEach(evt => {
+    document.addEventListener(evt, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.add('dragover');
+    });
+  });
+
+  ['dragleave', 'drop'].forEach(evt => {
+    document.addEventListener(evt, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.remove('dragover');
+    });
+  });
+
+  document.addEventListener('drop', (e) => {
+    const file = e.dataTransfer.files[0];
+    loadFile(file);
+  });
+
+  /*
+   * Markdown supplied by Flask.
+   *
+   * Jinja's `tojson` filter safely converts the Python string
+   * into a JavaScript string.
+   */
+  {% if markdown is defined %}
+    const markdown = {{ markdown | tojson }};
+    const filename = {{ filename | tojson }};
+
+    renderMarkdown(markdown, filename);
+  {% endif %}
+</script>
+
+</body>
+</html>
+
+
