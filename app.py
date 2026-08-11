@@ -1,5 +1,5 @@
 from pathlib import Path
-from flask import Flask, render_template, request
+from flask import Flask, render_template, request, jsonify, redirect, url_for
 from pathlib import Path
 from sys import argv
 import sqlite3
@@ -29,6 +29,9 @@ class SystemCache:
             self.execute_insert_query(create_table_query)
 
         self.update_file_paths_in_cache()
+        self.existing_files = self.get_file_paths()
+
+        self.current_file_path = ""
 
     # Query execution helper methods 
     def execute_insert_query(self, query: str, params=()):
@@ -61,17 +64,19 @@ class SystemCache:
     def get_file_paths(self):
         table_q = f"SELECT * FROM {self._DB_TABLE_NAME};"
         tables = self.execute_fetch_query(table_q) 
-        return tables
+        return [i[0] for i in tables]
 
     def add_file_path(self, file_name: str) -> bool:
         """
         Returns True if insert was successful and False if not 
         """
         query = f"INSERT INTO {self._DB_TABLE_NAME} (file_path) VALUES (?);"
-        try: 
+        
+        tables = self.get_file_paths()
+        if file_name not in tables:
             self.execute_insert_query(query, (file_name,))
             return True 
-        except sqlite3.IntegrityError:
+        else:     
             return False
 
     def delete_file_path(self, file_name: str):
@@ -80,18 +85,33 @@ class SystemCache:
         self.execute_insert_query(query, params)
 
 
+APP_CACHE = SystemCache()
+
+
 ###############################################################################
 # -------------------------------- ROUTES ----------------------------------- #
 ###############################################################################
 @app.route("/")
 def index():
-    
+   
     file_path = request.args.get("file")
+    home_str = str(Path.home())
+    existing_files = [
+        i.replace(home_str, '') for i in APP_CACHE.get_file_paths()
+    ] 
 
-    if not file_path:
-        return render_template("index.html")
+    if file_path is None and APP_CACHE.current_file_path == "":
+        return render_template("index.html", previous_files=existing_files)
 
-    path = Path(file_path).expanduser().resolve()
+    elif file_path is not None and APP_CACHE.current_file_path == "": 
+
+        if home_str not in file_path:
+            file_path = f"{home_str}{file_path}"
+ 
+        APP_CACHE.current_file_path = file_path 
+        return redirect(url_for("index"))
+
+    path = Path(APP_CACHE.current_file_path).expanduser().resolve()
 
     if not path.is_file():
         return f"File not found: {path}", 404
@@ -101,11 +121,51 @@ def index():
     except OSError as e:
         return f"Unable to read file: {e}", 500
 
+    if APP_CACHE.add_file_path(str(path)):
+        APP_CACHE.update_file_paths_in_cache()
+
+    APP_CACHE.current_file_path = ""
+
     return render_template(
         "index.html",
         markdown=markdown,
         filename=path.name,
+        previous_files=existing_files
     )
+
+
+@app.route("/paths")
+def get_existing_paths():
+   
+    home_path = str(Path.home())
+    existing_paths = [
+        i.replace(home_path, '') 
+        for i in APP_CACHE.get_file_paths()
+    ]
+    return jsonify(sorted(existing_paths))
+
+
+@app.route("/markdown")
+def get_new_md_document():
+    
+    file_path = request.args.get("file")
+    home_str = str(Path.home())
+    
+    if home_str not in file_path:
+        file_path = f"{home_str}{file_path}"
+    
+    path = Path(file_path).expanduser().resolve()
+
+    response = {
+        "filePath": file_path,
+        "text": None 
+    }
+    
+    if Path(path).exists():
+        with open(path) as file:
+            response['text'] = file.read()
+
+    return jsonify(response)
 
 
 if __name__ == "__main__":
@@ -116,8 +176,6 @@ if __name__ == "__main__":
     if len(args) > 0 and args[0].isnumeric():
         port = int(args[0])     
 
-    print("ARGS", args) 
-    app_cache_mgmt = SystemCache()
-    # app.run(host="127.0.0.1", port=29000)
+    app.run(host="127.0.0.1", port=port)
 
 
