@@ -2,6 +2,8 @@
 This webpage lets you locally view Github style Markdown documents. Setup 
 instructions are defined below.
 
+![App Example](./setup_files/md.png)
+
 ## Install Script
 After cloning the repo, `cd` into the directory then run the installation 
 script. **Example:**
@@ -43,4 +45,14 @@ xdg-mime query default text/markdown
 ```
 
 It should print `md-viewer.desktop`
- 
+
+## Usage 
+After installation, your PC should associate **.md** files with md-viewer. Then
+you should be able to simply double click on any Markdown document to have it 
+open in a browser tab.
+
+Alternatively, if you have `~/.local/share/bin` then you can simply run 
+```bash 
+markdown_viewer /path/to/your/md/doc
+```
+

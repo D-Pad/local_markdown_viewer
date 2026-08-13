@@ -48,6 +48,15 @@ cd "$INSTALL_DIR" || exit 9
 python -m venv .venv || exit 10
 .venv/bin/pip install -r requirements.txt || exit 11
 
+
+MIME_TYPE="$(xdg-mime query default text/markdown)"
+if [[ ! "$MIME_TYPE" == "md-viewer.desktop" ]]; then 
+    update-desktop-database ~/.local/share/applications
+    xdg-mime default md-viewer.desktop text/markdown
+    xdg-mime default md-viewer.desktop text/x-markdown
+fi
+
+
 echo -e "\e[1;32mInstallation complete\e[0m"
 
 
