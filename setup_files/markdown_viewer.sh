@@ -1,10 +1,6 @@
 #!/bin/bash
 
 
-PORT=29000
-APP_DIR=~/.local/share/md-viewer
-
-
 [[ -z "$1" ]] && {
     echo "Must provide file name" 
     exit 1
@@ -20,11 +16,15 @@ FILE=$(realpath "$1") || exit 1
 
 
 start_server() {
-    
-    echo "Starting markdown viewer server on port $PORT" 
+
+    PORT=29000
+    APP_DIR=~/.local/share/md-viewer
+
     
     cd $APP_DIR || exit 1 
 
+    echo "Starting markdown viewer server on port $PORT" 
+    
     nohup "$APP_DIR/.venv/bin/python" app.py $PORT >/dev/null 2>&1 &
     disown
 
